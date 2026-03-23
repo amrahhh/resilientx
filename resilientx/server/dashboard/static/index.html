@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResilientX | Enterprise Control Plane</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #030712;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+            --text: #f3f4f6;
+            --text-dim: #9ca3af;
+            --danger-bg: rgba(239, 68, 68, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+        .bg-glow {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.1), transparent 30%),
+                radial-gradient(circle at 90% 80%, rgba(168, 85, 247, 0.1), transparent 30%);
+            z-index: -1; filter: blur(100px);
+        }
+
+        nav {
+            padding: 1.5rem 5%; display: flex; justify-content: space-between; align-items: center;
+            backdrop-filter: blur(12px); border-bottom: 1px solid var(--glass-border);
+            position: sticky; top: 0; z-index: 100;
+        }
+
+        .logo { font-size: 1.5rem; font-weight: 700; background: linear-gradient(to right, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        main { padding: 3rem 5%; max-width: 1400px; margin: 0 auto; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(450px, 1fr)); gap: 2.5rem; }
+
+        .card {
+            background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--glass-border);
+            border-radius: 32px; padding: 2.5rem; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative; overflow: hidden;
+        }
+        .card:hover { border-color: rgba(99, 102, 241, 0.4); transform: translateY(-8px); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
+        .card.disabled { opacity: 0.6; filter: grayscale(0.5); border-color: var(--error); }
+
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+        .service-name { font-size: 1.5rem; font-weight: 700; color: var(--text); }
+        
+        .badge { padding: 0.5rem 1rem; border-radius: 100px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+        .badge-closed { background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .badge-open { background: rgba(239, 68, 68, 0.1); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .badge-half_open { background: rgba(245, 158, 11, 0.1); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.2); }
+
+        .metrics-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
+        .m-item { text-align: left; }
+        .m-val { font-size: 1.25rem; font-weight: 700; display: block; }
+        .m-label { font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; font-weight: 600; }
+
+        .timeline { margin-bottom: 2rem; background: rgba(255,255,255,0.02); border-radius: 16px; padding: 1.5rem; }
+        .timeline-title { font-size: 0.8rem; font-weight: 600; color: var(--text-dim); margin-bottom: 1rem; display: flex; justify-content: space-between; }
+        .event-list { font-size: 0.85rem; color: var(--text-dim); list-style: none; }
+        .event-item { margin-bottom: 0.5rem; display: flex; gap: 0.5rem; }
+        .event-time { color: var(--primary); font-weight: 600; flex-shrink: 0; }
+        .event-type { color: var(--text); font-weight: 600; min-width: 80px; }
+
+        .config-pane { border-top: 1px solid var(--glass-border); padding-top: 2rem; }
+        .slider-group { margin-bottom: 1.5rem; }
+        .slider-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.8rem; font-weight: 500; }
+        input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; height: 6px; border-radius: 6px; }
+
+        .action-row { display: flex; gap: 1rem; margin-top: 2rem; }
+        .btn { flex: 1; padding: 1rem; border-radius: 16px; border: none; font-weight: 700; cursor: pointer; transition: all 0.3s ease; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .btn-danger { background: var(--error); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn:hover { transform: scale(1.02); filter: brightness(1.1); }
+        .btn:active { transform: scale(0.98); }
+
+        .shimmer { position: absolute; top: 0; left: -100%; width: 50%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent); animation: shimmer 3s infinite; }
+        @keyframes shimmer { 100% { left: 100%; } }
+
+        .conn-status { font-size: 0.8rem; display: flex; align-items: center; gap: 0.5rem; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 10px var(--success); }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+    <nav>
+        <div class="logo">RESILIENTX <span style="font-weight: 300; font-size: 0.9rem; margin-left: 0.5rem; opacity: 0.6;">ENTERPRISE</span></div>
+        <div class="conn-status">
+            <div id="ws-dot" class="dot"></div>
+            <span id="ws-status">Control Plane Connected</span>
+        </div>
+    </nav>
+
+    <main>
+        <div style="margin-bottom: 4rem;">
+            <h1 style="font-size: 3rem; margin-bottom: 0.5rem; letter-spacing: -2px;">Service Fleet</h1>
+            <p style="color: var(--text-dim); font-size: 1.2rem;">Orchestrate and monitor your distributed systems in real-time.</p>
+        </div>
+
+        <div id="fleet-grid" class="grid"></div>
+    </main>
+
+    <script>
+        let ws;
+        let services = {};
+
+        function connectWS() {
+            const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+            
+            ws.onopen = () => {
+                document.getElementById('ws-dot').style.background = 'var(--success)';
+                document.getElementById('ws-status').innerText = 'Live Feed Active';
+            };
+
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                if (msg.type === 'event' || msg.type === 'config_updated') {
+                    fetchStats(); // Full refresh on events for now to keep sync
+                }
+            };
+
+            ws.onclose = () => {
+                document.getElementById('ws-dot').style.background = 'var(--error)';
+                document.getElementById('ws-status').innerText = 'Connecting...';
+                setTimeout(connectWS, 3000);
+            };
+        }
+
+        async function fetchStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+                renderFleet(data);
+            } catch (err) { console.error(err); }
+        }
+
+        function renderFleet(data) {
+            const grid = document.getElementById('fleet-grid');
+            grid.innerHTML = '';
+            
+            data.forEach(s => {
+                const card = document.createElement('div');
+                card.className = `card ${s.is_disabled ? 'disabled' : ''}`;
+                
+                const events = s.stats.last_events.reverse().map(e => `
+                    <li class="event-item">
+                        <span class="event-time">${new Date(e.timestamp * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span>
+                        <span class="event-type">${e.type.toUpperCase()}</span>
+                        <span>${e.details}</span>
+                    </li>
+                `).join('');
+
+                card.innerHTML = `
+                    <div class="shimmer"></div>
+                    <div class="card-header">
+                        <span class="service-name">${s.name}</span>
+                        <span class="badge badge-${s.stats.circuit_state}">${s.stats.circuit_state.replace('_', ' ')}</span>
+                    </div>
+
+                    <div class="metrics-bar">
+                        <div class="m-item"><span class="m-val" style="color:var(--success)">${s.stats.success}</span><span class="m-label">Success</span></div>
+                        <div class="m-item"><span class="m-val" style="color:var(--error)">${s.stats.failure}</span><span class="m-label">Failure</span></div>
+                        <div class="m-item"><span class="m-val" style="color:var(--warning)">${s.stats.retries}</span><span class="m-label">Retries</span></div>
+                        <div class="m-item"><span class="m-val">${s.stats.avg_response_time.toFixed(3)}s</span><span class="m-label">Avg RT</span></div>
+                    </div>
+
+                    <div class="timeline">
+                        <div class="timeline-title">
+                            <span>LIVE EVENT STREAM</span>
+                            <span style="font-size: 0.6rem; opacity: 0.5;">LAST 10 EVENTS</span>
+                        </div>
+                        <ul class="event-list">${events || '<li>Waiting for events...</li>'}</ul>
+                    </div>
+
+                    <div class="config-pane">
+                        <div class="slider-group">
+                            <div class="slider-label"><span>Max Retries</span><span id="val-r-${s.name}">${s.config.retries}</span></div>
+                            <input type="range" min="0" max="10" value="${s.config.retries}" 
+                                oninput="document.getElementById('val-r-${s.name}').innerText = this.value" id="in-r-${s.name}">
+                        </div>
+                        <div class="slider-group">
+                            <div class="slider-label"><span>Failure Threshold</span><span id="val-t-${s.name}">${s.config.failure_threshold}</span></div>
+                            <input type="range" min="1" max="20" value="${s.config.failure_threshold}" 
+                                oninput="document.getElementById('val-t-${s.name}').innerText = this.value" id="in-t-${s.name}">
+                        </div>
+
+                        <div class="action-row">
+                            <button class="btn btn-primary" onclick="updateConfig('${s.name}')">Save</button>
+                            <button class="btn ${s.is_disabled ? 'btn-success' : 'btn-danger'}" onclick="toggleKillSwitch('${s.name}', ${!s.is_disabled})">
+                                ${s.is_disabled ? 'RESTORE' : 'KILL SWITCH'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function updateConfig(name) {
+            const retries = parseInt(document.getElementById(`in-r-${name}`).value);
+            const threshold = parseInt(document.getElementById(`in-t-${name}`).value);
+            
+            await fetch(`/api/config/${name}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ retries, failure_threshold: threshold })
+            });
+        }
+
+        async function toggleKillSwitch(name, state) {
+            await fetch(`/api/config/${name}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ is_disabled: state })
+            });
+            fetchStats();
+        }
+
+        connectWS();
+        fetchStats();
+        setInterval(fetchStats, 5000); // Heartbeat sync
+    </script>
+</body>
+</html>

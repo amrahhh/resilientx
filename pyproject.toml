@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "resilientx"
+version = "0.1.0"
+description = "Smart retry system with circuit breakers for external API calls, async-first."
+authors = [{name = "amrah", email = "bagirovemrah97@gmail.com"}]
+dependencies = ["redis (<5.1.0)", "sqlalchemy (>=2.0.48,<3.0.0)", "asyncpg (<0.30.0)", "httpx (<0.28.0)"]
+requires-python = ">=3.8"
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+metrics = [
+    "prometheus_client",
+]
+dashboard = [
+    "fastapi",
+    "uvicorn",
+]
+otel = [
+    "opentelemetry-api",
+    "opentelemetry-sdk",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py38"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = []
